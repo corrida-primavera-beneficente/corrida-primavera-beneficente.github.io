@@ -133,8 +133,32 @@
     }
   }
 
+  // Alguns celulares (Android, arquivos vindos do app do banco/Drive/WhatsApp) entregam o
+  // arquivo sem tipo ("") ou como "application/octet-stream". Descobre pelo nome ou pelo conteúdo.
+  const TIPO_EXT = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+    webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif" };
+  const EXT_TIPO = { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" };
+  const tipoOk = (t) => /^image\/|^application\/pdf$/.test(t || "");
+
+  async function tipoDe(fl) {
+    if (tipoOk(fl.type)) return fl.type;
+    const ext = ((fl.name || "").match(/\.([a-z0-9]+)$/i) || [])[1];
+    if (ext && TIPO_EXT[ext.toLowerCase()]) return TIPO_EXT[ext.toLowerCase()];
+    const b = new Uint8Array(await fl.slice(0, 12).arrayBuffer());
+    const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    if (hex.startsWith("25504446")) return "application/pdf"; // %PDF
+    if (hex.startsWith("ffd8ff")) return "image/jpeg";
+    if (hex.startsWith("89504e47")) return "image/png";
+    if (hex.startsWith("52494646") && hex.slice(16, 24) === "57454250") return "image/webp";
+    if (hex.slice(8, 16) === "66747970") return "image/heic"; // ....ftyp
+    return "";
+  }
+
   async function prepareFile(fl) {
-    if (fl.type.startsWith("image/")) {
+    if (!fl.size) throw new Error("vazio");
+    const tipo = await tipoDe(fl);
+    if (!tipo) throw new Error("tipo");
+    if (tipo.startsWith("image/")) {
       try {
         const small = await compressImage(fl);
         if (small) {
@@ -142,15 +166,70 @@
         }
       } catch (e) { /* formato que o navegador não abre (ex. HEIC): envia o original */ }
     }
-    return { nome: fl.name, tipo: fl.type, base64: await readAsBase64(fl), bytes: fl.size };
+    let nome = fl.name || "comprovante";
+    if (!/\.[a-z0-9]+$/i.test(nome) && EXT_TIPO[tipo]) nome += EXT_TIPO[tipo];
+    let base64;
+    try { base64 = await readAsBase64(fl); } catch (e) { throw new Error("leitura"); }
+    if (!base64) throw new Error("leitura");
+    return { nome, tipo, base64, bytes: fl.size };
   }
+
+  const MSG_ARQ = {
+    tipo: "Esse arquivo não é imagem nem PDF. Tire um print da tela do comprovante e anexe o print.",
+    vazio: "Não conseguimos abrir esse arquivo (veio vazio). Tire um print da tela do comprovante e anexe o print.",
+    leitura: "Não conseguimos ler esse arquivo. Tire um print da tela do comprovante e anexe o print.",
+  };
+  const msgArquivo = (ex) => MSG_ARQ[ex && ex.message] || MSG_ARQ.leitura;
 
   file.addEventListener("change", () => {
     const fl = file.files[0];
+    const box = $("#upload");
     $("#upload-t").textContent = fl ? "✓ " + fl.name : "Toque para anexar a imagem ou o PDF do comprovante";
-    $("#upload").classList.toggle("has-file", !!fl);
+    $("#upload-s").textContent = "JPG, PNG ou PDF · até 5 MB";
+    box.classList.toggle("has-file", !!fl);
+    box.classList.remove("bad-file");
+    err.hidden = true;
     prepared = fl ? prepareFile(fl) : null;
-    if (prepared) prepared.catch(() => {});
+    if (!prepared) return;
+    const atual = prepared;
+    prepared.then((arq) => {
+      if (atual === prepared && arq.bytes > MAX_MB * 1024 * 1024) {
+        box.classList.add("bad-file");
+        $("#upload-s").textContent = `Arquivo maior que ${MAX_MB} MB. Anexe um print da tela.`;
+      }
+    }, (ex) => {
+      if (atual !== prepared) return;
+      box.classList.remove("has-file");
+      box.classList.add("bad-file");
+      $("#upload-t").textContent = "⚠ " + (fl.name || "Arquivo") + " — toque para trocar";
+      $("#upload-s").textContent = msgArquivo(ex);
+    });
+  });
+
+  // Navegador interno do Instagram/Facebook às vezes não abre a seleção de arquivos
+  if (/Instagram|FBAN|FBAV|FB_IAB|Line\//i.test(navigator.userAgent)) $("#upload-inapp").hidden = false;
+
+  // ---------- Guarda os dados digitados (o Android às vezes recarrega a página ao abrir a galeria) ----------
+  const CAMPOS = ["nome", "whatsapp", "nascimento", "modalidade", "modelo"];
+  const KEY = "inscricao-rascunho";
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem(KEY) || "{}");
+    CAMPOS.forEach((k) => {
+      if (!salvo[k]) return;
+      const el = form.elements[k];
+      if (el instanceof RadioNodeList) {
+        const r = form.querySelector(`input[name=${k}][value="${CSS.escape(salvo[k])}"]`);
+        if (r) r.checked = true;
+      } else if (el && !el.value) el.value = salvo[k];
+    });
+    if (form.modelo.value) updatePix();
+  } catch (e) { /* sem storage: segue normal */ }
+  form.addEventListener("input", () => {
+    try {
+      const d = {};
+      CAMPOS.forEach((k) => (d[k] = form.elements[k].value));
+      sessionStorage.setItem(KEY, JSON.stringify(d));
+    } catch (e) { /* ignora */ }
   });
 
   // ---------- Tela "Enviando..." ----------
@@ -176,9 +255,8 @@
     if (!form.modelo.value) return "Escolha o modelo de inscrição.";
     const fl = file.files[0];
     if (!fl) return "Anexe o comprovante do Pix.";
-    if (!/^image\/|^application\/pdf$/.test(fl.type)) return "O comprovante precisa ser imagem (JPG/PNG) ou PDF.";
-    const limite = fl.type.startsWith("image/") ? 20 : MAX_MB; // imagens são comprimidas antes do envio
-    if (fl.size > limite * 1024 * 1024) return `O comprovante tem mais de ${limite} MB. Envie um arquivo menor.`;
+    // tipo e tamanho final (após comprimir) são checados ao preparar o arquivo
+    if (fl.size > 20 * 1024 * 1024) return "O comprovante tem mais de 20 MB. Anexe um print da tela.";
     if (!form.termo.checked) return "Marque a declaração de responsabilidade para continuar.";
     return "";
   }
@@ -197,7 +275,15 @@
     setSending(true);
 
     try {
-      const arq = await (prepared || prepareFile(file.files[0]));
+      let arq;
+      try {
+        arq = await (prepared || prepareFile(file.files[0]));
+      } catch (exArq) {
+        setSending(false);
+        btn.disabled = false;
+        btn.textContent = "Enviar inscrição";
+        return showErr(msgArquivo(exArq));
+      }
       if (arq.bytes > MAX_MB * 1024 * 1024) throw new Error("grande");
       const plano = C.PLANOS[form.modelo.value];
       const body = {
@@ -216,8 +302,15 @@
         body: JSON.stringify(body),
       });
       const data = await r.json();
-      if (!data.ok) throw new Error(data.erro || "Erro ao salvar");
+      if (!data.ok) {
+        setSending(false);
+        btn.disabled = false;
+        btn.textContent = "Enviar inscrição";
+        const m = { "Arquivo inválido": MSG_ARQ.tipo, "Arquivo muito grande": `O comprovante tem mais de ${MAX_MB} MB. Anexe um print da tela.` }[data.erro];
+        return showErr(m || `Não foi possível enviar (${data.erro || "erro ao salvar"}). Tente de novo; se persistir, fale com a organização.`);
+      }
 
+      try { sessionStorage.removeItem(KEY); } catch (e) { /* ignora */ }
       setSending(false);
       form.hidden = true;
       $("#success-n").textContent = "#" + data.numero;

@@ -299,8 +299,12 @@ img { max-width: 100%; height: auto; display: block; }
   background: #f5f8ff;
   cursor: pointer;
   text-align: center;
+  position: relative;
 }
-.upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.upload input { position: absolute; top: 0; left: 0; opacity: 0; width: 1px; height: 1px; }
+.upload.bad-file { border-style: solid; border-color: #c33; background: #fde8e8; }
+.upload-dica { font-size: .85rem; color: var(--muted); margin: 8px 2px 0; }
+.upload-inapp { color: #a11; font-weight: 600; }
 .upload-ic { font-size: 2rem; }
 .upload-t { font-weight: 700; color: var(--navy); word-break: break-all; }
 .upload small { color: var(--muted); }

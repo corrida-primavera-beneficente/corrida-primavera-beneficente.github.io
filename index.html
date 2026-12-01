@@ -220,11 +220,13 @@
           <fieldset class="step">
             <legend><span class="n">5</span> Comprovante do Pix</legend>
             <label class="upload" id="upload">
-              <input type="file" name="comprovante" accept="image/*,application/pdf" required>
+              <input type="file" name="comprovante" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic,.heif,.webp" required>
               <span class="upload-ic" aria-hidden="true">📎</span>
               <span class="upload-t" id="upload-t">Toque para anexar a imagem ou o PDF do comprovante</span>
-              <small>JPG, PNG ou PDF · até 5 MB</small>
+              <small id="upload-s">JPG, PNG ou PDF · até 5 MB</small>
             </label>
+            <p class="upload-dica">Não está conseguindo? Tire um <strong>print da tela</strong> do comprovante no app do banco e anexe o print.</p>
+            <p class="upload-dica upload-inapp" id="upload-inapp" hidden>Se o anexo não abrir, toque em <strong>⋯</strong> no canto da tela e escolha <strong>Abrir no navegador</strong>.</p>
           </fieldset>
 
           <label class="terms">
