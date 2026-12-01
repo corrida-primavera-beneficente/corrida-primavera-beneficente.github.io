@@ -17,6 +17,9 @@
 </head>
 <body>
 
+  <!-- Tarja de cupom (aparece só com ?cupom=...) -->
+  <div id="cupom-bar" class="cupom-bar" hidden></div>
+
   <!-- ===== TOPO ===== -->
   <header class="hero">
     <svg class="swoosh" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
@@ -105,7 +108,7 @@
             <span class="ribbon">Com medalha</span>
             <img src="assets/medalha.png" alt="Medalha de participação" class="plan-medal" width="410" height="690">
             <h3>Inscrição Campeão</h3>
-            <p class="price"><small>R$</small>45<span>,90</span></p>
+            <p class="price" data-preco="campeao"><small>R$</small>45<span>,90</span></p>
             <ul>
               <li>Número de peito</li>
               <li><strong>Medalha de participação</strong></li>
@@ -116,7 +119,7 @@
 
           <article class="plan">
             <h3>Inscrição Essencial</h3>
-            <p class="price"><small>R$</small>25<span>,90</span></p>
+            <p class="price" data-preco="essencial"><small>R$</small>25<span>,90</span></p>
             <ul>
               <li>Número de peito</li>
               <li>Kit Recuperação (água + frutas)</li>
@@ -177,7 +180,7 @@
                 <input type="radio" name="modelo" value="campeao" required>
                 <span class="choice-box choice-plan">
                   <strong>Campeão</strong>
-                  <em>R$ 45,90</em>
+                  <em data-preco-curto="campeao">R$ 45,90</em>
                   <small>Peito + medalha + Kit Recuperação</small>
                 </span>
               </label>
@@ -185,7 +188,7 @@
                 <input type="radio" name="modelo" value="essencial">
                 <span class="choice-box choice-plan">
                   <strong>Essencial</strong>
-                  <em>R$ 25,90</em>
+                  <em data-preco-curto="essencial">R$ 25,90</em>
                   <small>Peito + Kit Recuperação</small>
                 </span>
               </label>

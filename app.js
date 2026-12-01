@@ -6,6 +6,26 @@
 
   const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+  // ---------- Cupom (?cupom=codigo) ----------
+  const cupomCod = (new URLSearchParams(location.search).get("cupom") || "").trim().toLowerCase();
+  const cupom = (C.CUPONS || {})[cupomCod] || null;
+  const precoFinal = (k) => Math.round((C.PLANOS[k].valor - (cupom ? cupom.desconto : 0)) * 100) / 100;
+  if (cupom) {
+    const bar = $("#cupom-bar");
+    bar.innerHTML = `<strong>Cupom ${cupom.nome}</strong> · R$ ${cupom.desconto} de desconto aplicado`;
+    bar.hidden = false;
+    document.body.classList.add("com-cupom");
+    Object.keys(C.PLANOS).forEach((k) => {
+      const [int, dec] = precoFinal(k).toFixed(2).split(".");
+      document.querySelectorAll(`[data-preco="${k}"]`).forEach((el) => {
+        el.innerHTML = `<s class="price-old">${brl(C.PLANOS[k].valor)}</s><small>R$</small>${int}<span>,${dec}</span>`;
+      });
+      document.querySelectorAll(`[data-preco-curto="${k}"]`).forEach((el) => {
+        el.innerHTML = `<s>${brl(C.PLANOS[k].valor)}</s> ${brl(precoFinal(k))}`;
+      });
+    });
+  }
+
   // ---------- Inscrições abertas? ----------
   const encerrado = () => C.ENCERRAMENTO && Date.now() > new Date(C.ENCERRAMENTO).getTime();
   if (!C.INSCRICOES_ABERTAS || encerrado()) {
@@ -43,7 +63,7 @@
   function updatePix() {
     const m = form.modelo.value;
     if (!m) return;
-    const valor = brl(C.PLANOS[m].valor);
+    const valor = brl(precoFinal(m));
     $("#pix-empty").hidden = true;
     $("#pix").hidden = false;
     $("#pix-valor").textContent = valor;
@@ -185,8 +205,8 @@
         whatsapp: wa.value,
         nascimento: form.nascimento.value,
         modalidade: form.modalidade.value,
-        modelo: plano.nome,
-        valor: plano.valor,
+        modelo: cupom ? `${plano.nome} (Cupom ${cupom.nome})` : plano.nome,
+        valor: precoFinal(form.modelo.value),
         arquivo: { nome: arq.nome, tipo: arq.tipo, base64: arq.base64 },
       };
       // text/plain evita o preflight de CORS do Apps Script

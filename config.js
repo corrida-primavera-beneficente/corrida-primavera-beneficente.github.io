@@ -22,6 +22,12 @@ window.CONFIG = {
   // Fechamento automático (horário de Brasília). Sem limite de vagas.
   ENCERRAMENTO: "2026-12-03T23:59:59-03:00",
 
+  // Cupons por link: site/?cupom=advento  (ou site/advento/)
+  // desconto em reais, vale para todos os planos
+  CUPONS: {
+    advento: { nome: "Advento Run", desconto: 6 },
+  },
+
   PLANOS: {
     campeao:   { nome: "Inscrição Campeão",   valor: 45.90 },
     essencial: { nome: "Inscrição Essencial", valor: 25.90 },
