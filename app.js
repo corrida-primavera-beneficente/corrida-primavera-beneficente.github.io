@@ -10,11 +10,23 @@
   const cupomCod = (new URLSearchParams(location.search).get("cupom") || "").trim().toLowerCase();
   const cupom = (C.CUPONS || {})[cupomCod] || null;
   const precoFinal = (k) => Math.round((C.PLANOS[k].valor - (cupom ? cupom.desconto : 0)) * 100) / 100;
-  if (cupom) {
-    const bar = $("#cupom-bar");
-    bar.innerHTML = `<strong>Cupom ${cupom.nome}</strong> · R$ ${cupom.desconto} de desconto aplicado`;
+  // ---------- Lista dos atrasados (?lista=atrasados) ----------
+  const params = new URLSearchParams(location.search);
+  const atrasados = (params.get("lista") || "").toLowerCase() === "atrasados";
+  const fimAtrasados = () => !C.ATRASADOS_ATE || Date.now() > new Date(C.ATRASADOS_ATE).getTime();
+  const dataCurta = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+
+  const bar = $("#cupom-bar");
+  const tarjas = [];
+  if (atrasados) tarjas.push(`<strong>Inscrição extra</strong> · liberada só para quem recebeu este link`);
+  if (cupom) tarjas.push(`<strong>Cupom ${cupom.nome}</strong> · R$ ${cupom.desconto} de desconto aplicado`);
+  if (tarjas.length) {
+    bar.innerHTML = tarjas.join("<br>");
     bar.hidden = false;
     document.body.classList.add("com-cupom");
+  }
+
+  if (cupom) {
     Object.keys(C.PLANOS).forEach((k) => {
       const [int, dec] = precoFinal(k).toFixed(2).split(".");
       document.querySelectorAll(`[data-preco="${k}"]`).forEach((el) => {
@@ -27,8 +39,16 @@
   }
 
   // ---------- Inscrições abertas? ----------
-  const encerrado = () => C.ENCERRAMENTO && Date.now() > new Date(C.ENCERRAMENTO).getTime();
-  if (!C.INSCRICOES_ABERTAS || encerrado()) {
+  // Fora do link dos atrasados vale o encerramento normal; no link, só o prazo extra.
+  const encerrado = () => atrasados
+    ? fimAtrasados()
+    : !C.INSCRICOES_ABERTAS || (C.ENCERRAMENTO && Date.now() > new Date(C.ENCERRAMENTO).getTime());
+  if (atrasados && !encerrado()) {
+    const ate = dataCurta(C.ATRASADOS_ATE);
+    $(".hero .deadline").innerHTML = `Inscrição extra até <strong>${ate}</strong>`;
+    $(".deadline-form").innerHTML = `⏳ Inscrição extra, vagas bem limitadas, até <strong>${ate}</strong>.`;
+  }
+  if (encerrado()) {
     form.hidden = true;
     $("#closed").hidden = false;
     $(".deadline-form").hidden = true;
@@ -269,7 +289,7 @@
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     err.hidden = true;
-    if (encerrado()) return showErr("As inscrições foram encerradas em 03/12.");
+    if (encerrado()) return showErr(atrasados ? "O prazo da inscrição extra terminou." : "As inscrições foram encerradas em 03/12.");
     const msg = validate();
     if (msg) return showErr(msg);
     if (!C.APPS_SCRIPT_URL) return showErr("Sistema ainda não configurado (APPS_SCRIPT_URL).");
@@ -296,7 +316,8 @@
         whatsapp: wa.value,
         nascimento: form.nascimento.value,
         modalidade: form.modalidade.value,
-        modelo: cupom ? `${plano.nome} (Cupom ${cupom.nome})` : plano.nome,
+        modelo: plano.nome + (cupom ? ` (Cupom ${cupom.nome})` : "") + (atrasados ? " (Atrasados)" : ""),
+        lista: atrasados ? "atrasados" : "",
         valor: precoFinal(form.modelo.value),
         arquivo: { nome: arq.nome, tipo: arq.tipo, base64: arq.base64 },
       };
@@ -311,7 +332,9 @@
         setSending(false);
         btn.disabled = false;
         btn.textContent = "Enviar inscrição";
-        const m = { "Arquivo inválido": MSG_ARQ.tipo, "Arquivo muito grande": `O comprovante tem mais de ${MAX_MB} MB. Anexe um print da tela.` }[data.erro];
+        const m = { "Arquivo inválido": MSG_ARQ.tipo, "Arquivo muito grande": `O comprovante tem mais de ${MAX_MB} MB. Anexe um print da tela.`,
+          "Vagas esgotadas": "As vagas da inscrição extra acabaram. Fale com a organização.",
+          "Inscrições encerradas": "As inscrições estão encerradas." }[data.erro];
         return showErr(m || `Não foi possível enviar (${data.erro || "erro ao salvar"}). Tente de novo; se persistir, fale com a organização.`);
       }
 

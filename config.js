@@ -22,6 +22,11 @@ window.CONFIG = {
   // Fechamento automático (horário de Brasília). Sem limite de vagas.
   ENCERRAMENTO: "2026-12-03T23:59:59-03:00",
 
+  // Lista dos atrasados: site/atrasados/ (vira ?lista=atrasados).
+  // Só esse link aceita inscrição depois do encerramento, até a data abaixo.
+  // (o limite também está no Apps Script: ATRASADOS_ATE / LIMITE_ATRASADOS)
+  ATRASADOS_ATE: "2026-12-05T23:59:59-03:00",
+
   // Cupons por link: site/?cupom=advento  (ou site/advento/)
   // desconto em reais, vale para todos os planos
   CUPONS: {
