@@ -17,7 +17,7 @@ window.CONFIG = {
   WHATSAPP_ORG: "",
 
   // false = mostra "Inscrições encerradas" na hora (fechamento manual)
-  INSCRICOES_ABERTAS: true,
+  INSCRICOES_ABERTAS: false,
 
   // Fechamento automático (horário de Brasília). Sem limite de vagas.
   ENCERRAMENTO: "2026-12-03T23:59:59-03:00",

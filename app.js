@@ -31,6 +31,11 @@
   if (!C.INSCRICOES_ABERTAS || encerrado()) {
     form.hidden = true;
     $("#closed").hidden = false;
+    $(".deadline-form").hidden = true;
+    const cta = $(".hero .btn");
+    cta.textContent = "Inscrições encerradas";
+    $(".hero .deadline").innerHTML = "Obrigado a todos que se inscreveram! 💛";
+    document.querySelectorAll("[data-pick]").forEach((a) => (a.hidden = true));
   }
 
   // ---------- Links de WhatsApp ----------
